@@ -32,6 +32,17 @@ The app creates the tabs (Buildings, Tenants, Payments, …) the first time it s
 
 Family members can connect to the same sheet on their own phones and help with the data.
 
+## Rent from email (optional)
+Rentbook can read Interac e-Transfer notification emails and mark rent as paid automatically.
+1. The e-Transfer emails must arrive in the Gmail account that owns the sheet. Forwarding from another address works too.
+2. In the app, go to More → Settings → **Rent from email**, turn it on, and check the "Emails come from" address (default `notify@payments.interac.ca`). Some banks send their own emails; put that address here, separated with `OR`.
+3. In Apps Script, choose **setupEmailCheck** in the function menu and press ▶ Run once, then allow Gmail access. From then on Gmail is checked every 15 minutes.
+
+How it decides:
+- If the sender's name matches exactly one tenant (their name, or a name in "Names on their e-Transfers"), the payment is recorded automatically and the month is chosen by itself: last month's part-payment is finished first, otherwise this month, or next month if this month is already paid and it is after the 20th.
+- Otherwise it goes to **Payments to check** on Home. Once the owner chooses the tenant, that name is learned for next time.
+- Each email is used only once. Checked emails get the Gmail label `Rentbook/checked`.
+
 ## Updating Code.gs later
 Deploy → **Manage deployments** → ✏ → Version: **New version** → Deploy. The URL stays the same.
 

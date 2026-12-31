@@ -167,9 +167,9 @@ const ICONS={plus:'<path d="M12 5v14M5 12h14"/>',phone:'<path d="M5 3h4l2 5-2.5 
 const ic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]||''}</svg>`;
 
 /* ================= state ================= */
-const KINDS=['p','t','pay','c','m','x','w'];
+const KINDS=['p','t','pay','c','m','x','w','e'];
 const DEFSET={id:'settings',kind:'set',cur:'$',lateFee:0,grace:0,ownerName:'',ownerPhone:''};
-const S={p:[],t:[],pay:[],c:[],m:[],x:[],w:[],set:{...DEFSET}};
+const S={p:[],t:[],pay:[],c:[],m:[],x:[],w:[],e:[],set:{...DEFSET}};
 let cfg=LS.get('cfg',{mode:'',url:'',key:''});
 let queue=LS.get('queue',[]),syncing=false,lastErr='',lastPull=0;
 const UI={rentM:mNow(),rentF:'unpaid',roomF:'all',roomQ:'',tenF:'current',tenQ:'',finM:mNow(),finP:'',year:mNow().slice(0,4),closed:LS.get('closed',{})};
@@ -317,7 +317,7 @@ function vHome(){const h=new Date().getHours();const hi=h<12?'Good morning':h<18
  const c=counts(),pct=c.due?Math.round(c.got/c.due*100):0;
  const tile=(cls,n,label,to,extra='')=>`<button class="tile ${cls}" data-act="go" data-to="${to}" ${extra}><b>${n}</b><span>${label}</span></button>`;
  const lateList=c.late.slice(0,6);
- return`<div class="hello"><h1>${hi}${name}</h1><p class="sub">${dateStr}</p></div>${hs}
+ return`<div class="hello"><h1>${hi}${name}</h1><p class="sub">${dateStr}</p></div>${mailNotes()}${hs}
  <div class="card"><div class="sub" style="font-weight:700">Rent for ${mLabel(mNow())}</div><div class="row"><span class="big">${money(c.got)}</span><span class="sub">collected of ${money(c.due)}</span></div><div class="bar" role="img" aria-label="${pct}% collected"><i style="width:${pct}%"></i></div><div class="sub">${pct}% collected · ${c.unpaid.length} still to pay</div></div>
  <div class="tiles">
  ${tile(c.late.length?'late':'okk',c.late.length,c.late.length===1?'tenant is late':'tenants are late','rent" data-f="late')}
@@ -454,17 +454,40 @@ function vSettings(){const sz=document.documentElement.dataset.size||'m';const s
  <div class="card"><h2>Text size</h2><p class="sub">Make everything bigger or smaller on this phone.</p><div class="row">${szb('s','A')}${szb('m','A+')}${szb('l','A++')}${szb('xl','A+++')}</div></div>
  <div class="card"><h2>Your details</h2><p class="sub">Used on receipts and reminder messages.</p><div class="fg" style="margin-top:.6rem">${F('ownerName','Your name',S.set.ownerName)}${F('ownerPhone','Your phone',S.set.ownerPhone,'tel')}</div><button class="wide" style="margin-top:.8rem" data-act="saveSet" data-keys="ownerName,ownerPhone">Save my details</button></div>
  <div class="card"><h2>Late fee</h2><p class="sub">Added to a bill when rent is not paid in full by the due date plus the extra days. Only charge a late fee that your lease and local rules allow. Leave at 0 for no late fee.</p><div class="fg" style="margin-top:.6rem">${F('lateFee','Late fee amount',S.set.lateFee||0,'number','min="0" step="0.01" inputmode="decimal"')}${F('grace','Extra days before it applies',S.set.grace||0,'number','min="0" max="28" inputmode="numeric"')}${F('cur','Money symbol',S.set.cur||'$','text','maxlength="4"')}</div><button class="wide" style="margin-top:.8rem" data-act="saveSet" data-keys="lateFee,grace,cur">Save late fee</button></div>
+ <div class="card"><h2>Rent from email</h2><p class="sub">Rentbook can read Interac e-Transfer emails and mark rent as received by itself. If it isn't sure who sent the money, it asks you first.</p>
+ <label class="row" style="gap:.6rem;font-weight:700;margin:.6rem 0"><input type="checkbox" id="f_mailOn" style="width:1.6rem;min-height:1.6rem"${S.set.mailOn?' checked':''}> Turn on rent from email</label>
+ ${F('mailFrom','Emails come from',S.set.mailFrom||'notify@payments.interac.ca','text','autocapitalize="off"','Usually notify@payments.interac.ca. Separate more than one with OR.')}
+ <p class="sub">${S.set.mailChecked?'Last checked '+new Date(S.set.mailChecked).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'Not checked yet.'}${cfg.mode!=='sheet'?' Needs a Google Sheet connection.':''}</p>
+ <div class="row"><button style="flex:1" data-act="saveMail">Save</button>${cfg.mode==='sheet'?`<button style="flex:1" data-act="checkMail">${ic('msg')} Check email now</button>`:''}</div>
+ <p class="sub">First time only: in Apps Script, run <b>setupEmailCheck</b> once so it checks every 15 minutes. The emails must arrive in (or be forwarded to) the Gmail that owns the sheet.</p></div>
  <div class="card"><h2>Where your information is kept</h2>${cfg.mode==='sheet'?`<p>Saved to your <b>Google Sheet</b>. ${queue.length?`<b>${queue.length}</b> change${queue.length>1?'s':''} waiting to be saved.`:'Everything is saved.'}</p>${lastErr?`<div class="note">Problem: ${esc(lastErr)}</div>`:''}<div class="row"><button data-act="syncNow">Save &amp; reload now</button><button data-act="setupSheet">Change connection</button></div>`:`<p>Saved on <b>this device only</b>. If this phone is lost, the information is lost. Connect a Google Sheet to keep it safe and use it on more than one device.</p><button class="pri wide" data-act="setupSheet">Connect a Google Sheet</button>`}</div>
  <div class="card"><h2>Backup</h2><p class="sub">Download a copy of everything, or bring in a copy (also works with the old Rentbook backup).</p><div class="row"><button data-act="backup">${ic('download')} Download backup</button><label class="btn">${ic('upload')} Restore from file<input id="restoreIn" type="file" accept=".json,application/json,text/plain" hidden></label><button data-act="pasteBk">Paste backup text</button></div></div>`}
 function vHelp(){return`${head('Help','more')}
  <div class="card"><h2>Put Rentbook on your Home Screen</h2><p><b>iPhone / iPad:</b> open Rentbook in <b>Safari</b> → tap the Share button ${ic('share')} → scroll down → <b>Add to Home Screen</b> → <b>Add</b>. Then open it from the new icon.</p><p><b>Android:</b> open it in Chrome → tap ⋮ → <b>Add to Home screen</b>.</p></div>
  <div class="card"><h2>Every month</h2><p>1. Open <b>Rent</b>. It shows who has not paid.</p><p>2. When someone pays, tap <b>Paid</b>, check the amount, tap <b>Save</b>.</p><p>3. For someone late, tap <b>Remind</b> to send them a message.</p><p>4. Tap <b>Receipt</b> to send a receipt.</p></div>
  <div class="card"><h2>Colours on the Rooms page</h2><p><span class="chip Paid">Paid</span> paid in full · <span class="chip Late">Late</span> past the due date · <span class="chip Due">Not paid</span> not due yet · <span class="chip Empty">Empty</span> no tenant · <span class="chip Repair">Repair</span> closed for repair</p></div>
+ <div class="card"><h2>Rent from email</h2><p>When a tenant sends an Interac e-Transfer, Rentbook reads the email and marks the rent as paid. If it can't tell who sent it, a yellow message appears on Home: tap it, choose the tenant, and tap <b>Record payment</b>. After that it knows that name.</p></div>
  <div class="card"><h2>Made a mistake?</h2><p>After saving a payment, tap <b>Undo</b> on the message at the bottom. You can also open the bill and remove a payment.</p></div>`}
 function vSetup(){return`<div style="max-width:36rem;margin:0 auto"><div class="empty-st" style="padding-bottom:0">${pic('bldg')}</div><h1 style="text-align:center">Welcome to Rentbook</h1><p style="text-align:center" class="sub">Keep track of rooms, tenants and rent in one place.</p>
  <div class="card"><h2>Keep it in a Google Sheet</h2><p class="sub">Best choice. Information is safe even if the phone is lost, and family can help from their phone.</p><button class="pri wide" style="margin-top:.6rem" data-act="setupSheet">Connect a Google Sheet</button></div>
  <div class="card"><h2>Try it on this phone only</h2><p class="sub">Good for a quick look. You can connect a sheet later and everything moves over.</p><button class="wide" style="margin-top:.6rem" data-act="useLocal">Start on this phone</button></div>
  <div class="card"><h2>Have a backup?</h2><label class="btn wide">${ic('upload')} Restore from file<input id="restoreIn" type="file" accept=".json,application/json,text/plain" hidden></label></div></div>`}
+
+/* ================= rent from email ================= */
+const autoPays=()=>{const lim=addDays(today(),-7);return S.pay.filter(p=>p.auto&&String(p.date)>=lim).sort((a,b)=>String(b.date).localeCompare(String(a.date)))};
+const toReview=()=>S.e.filter(e=>e.status==='review').sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+const nameLike=(t,payer)=>{const n=s=>String(s||'').toLowerCase().replace(/[^a-z\s]/g,' ').split(/\s+/).filter(Boolean);const p=n(payer);return[t.name,...String(t.payNames||'').split(',')].some(x=>{const k=n(x);return k.length&&k.every(w=>p.includes(w))})};
+function mailNotes(){const r=toReview(),a=autoPays();let h='';
+ if(r.length)h+=`<button class="tile due" style="width:100%;min-height:0;margin:.4rem 0" data-act="review"><span>${ic('msg')} ${r.length} payment${r.length>1?'s':''} from email to check</span><span style="font-weight:400">Tap to say who sent ${r.length>1?'them':'it'}</span></button>`;
+ if(a.length)h+=`<button class="tile okk" style="width:100%;min-height:0;margin:.4rem 0" data-act="autoList"><span>${ic('check')} ${a.length} payment${a.length>1?'s':''} recorded from email this week</span><span style="font-weight:400">Tap to see them</span></button>`;
+ return h}
+function reviewSheet(){openSheet({title:'Payments to check',render:()=>{const r=toReview();if(!r.length)return`<div class="empty-st"><span class="chip Paid">${ic('check')} All checked</span></div>`;
+ const cur=S.t.filter(isCurrent);
+ return`<p class="sub">Rentbook found these e-Transfers but wasn't sure who sent them.</p>${r.map(e=>{const mo=String(e.date).slice(0,7);return`<div class="card"><div class="row"><span class="big" style="font-size:1.6rem">${money(e.amount)}</span><span class="sp sub">${dFmt(e.date)}</span></div><p>From <b>${esc(e.payer)}</b>${e.memo?`<br><span class="sub">Message: ${esc(e.memo)}</span>`:''}</p>${e.reason?`<p class="sub">${esc(e.reason)}</p>`:''}
+ <label class="f" style="margin-top:.5rem"><span>Who paid?</span><select class="eT"><option value="">— Choose tenant —</option>${cur.map(t=>`<option value="${esc(t.id)}"${t.id===e.suggest?' selected':''}>${esc(t.name)} · ${esc(roomName(t))}</option>`).join('')}</select></label>
+ <label class="f" style="margin-top:.5rem"><span>For which month?</span><select class="eM">${[-1,0,1].map(i=>mShift(mo,i)).map(m=>`<option value="${m}"${m===mo?' selected':''}>${mLabel(m)}</option>`).join('')}</select></label>
+ <div class="row" style="margin-top:.8rem"><button class="pri" style="flex:1" data-act="eYes" data-id="${esc(e.id)}">${ic('check')} Record payment</button><button style="flex:1" data-act="eNo" data-id="${esc(e.id)}">Not rent</button></div></div>`}).join('')}`}})}
+function autoSheet(){openSheet({title:'Recorded from email',render:()=>{const a=autoPays();return a.length?`<p class="sub">Last 7 days. Open one to check it or remove it.</p><div class="list">${a.map(p=>{const t=T(p.tid);return`<button class="item" data-act="bill" data-id="${esc(p.tid)}" data-m="${p.month}"><span class="m"><b>${esc(t?t.name:'?')}</b><span class="sub">${t?esc(roomName(t)):''} · for ${mLabel(p.month)}</span><span class="sub">${esc(p.note||'')}</span></span><span class="r"><span class="money">${money(p.amount)}</span><span class="sub">${dShort(p.date)}</span></span></button>`}).join('')}</div>`:'<p class="empty-st">Nothing in the last 7 days.</p>'}})}
 
 /* ================= sheets (full-screen panels) ================= */
 const stack=[];
@@ -539,14 +562,14 @@ function tenantForm(t,pre={}){const isNew=!t;t=t||{id:gid(),kind:'t',dueDay:1,fi
  const loc=t.pid?t.pid+'|'+t.uid:(()=>{const p=S.p.find(free);const u=p&&free(p);return u?p.id+'|'+u.id:''})();
  const ex=[...arr(t.extras),{name:'',amount:''},{name:'',amount:''}].slice(0,Math.max(3,arr(t.extras).length+1));
  formSheet({title:isNew?'Add a tenant':'Edit tenant',del:!isNew,files:arr(t.files),filesLabel:'Lease and documents',fileKinds:['Lease contract','ID copy','Move-in inspection','Insurance','Other'],accept:'image/*,application/pdf',focus:isNew,
- body:`<fieldset><legend>Who</legend><div class="fg">${F('name','Full name',t.name,'text','required autocomplete="off"')}${F('phone','Phone',t.phone,'tel')}${F('email','Email',t.email,'email')}${F('occupants','Others living with them',t.occupants)}${F('emName','Emergency contact',t.emName)}${F('emPhone','Emergency phone',t.emPhone,'tel')}${F('pets','Pets',t.pets)}${F('vehicle','Car / plate',t.vehicle)}</div></fieldset>
+ body:`<fieldset><legend>Who</legend><div class="fg">${F('name','Full name',t.name,'text','required autocomplete="off"')}${F('phone','Phone',t.phone,'tel')}${F('email','Email',t.email,'email')}${F('occupants','Others living with them',t.occupants)}${F('emName','Emergency contact',t.emName)}${F('emPhone','Emergency phone',t.emPhone,'tel')}${F('pets','Pets',t.pets)}${F('vehicle','Car / plate',t.vehicle)}${F('payNames','Names on their e-Transfers',t.payNames,'w','placeholder="e.g. JANE M DOE, John Doe"','Only needed if they pay from a different name (a partner, a parent, a company). Separate with commas.')}</div></fieldset>
  <fieldset><legend>Room and rent</legend><div class="fg">${roomSelect(loc,'Building and room',true)}${F('rent','Monthly rent',t.rent,'number','min="0" step="0.01" inputmode="decimal"','Leave empty to use the room\'s rent')}${F('dueDay','Rent is due on day',t.dueDay||1,'number','min="1" max="31" inputmode="numeric"','1 = first of the month')}${F('start','Moved in on',t.start,'date')}${F('end','Lease ends',t.end,'date','','Leave empty if month-to-month')}${F('deposit','Deposit paid',t.deposit,'number','min="0" step="0.01" inputmode="decimal"')}${SEL('depStatus','Deposit',t.depStatus||'Held',['Held','Returned','Partly returned','Kept'])}</div></fieldset>
  <fieldset><legend>Extra monthly charges</legend><p class="sub" style="margin-top:0">Added to the rent every month (parking, utilities, storage…).</p>${ex.map((e,i)=>`<div class="fg" style="margin-bottom:.5rem"><label class="f"><span>Charge ${i+1}</span><input name="exn${i}" value="${esc(e.name)}" placeholder="e.g. Parking"></label><label class="f"><span>Amount</span><input name="exa${i}" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(e.amount)}"></label></div>`).join('')}
  <label class="row" style="margin-top:.4rem;gap:.6rem;font-weight:700"><input type="checkbox" name="noLate" value="1" style="width:1.6rem;min-height:1.6rem"${t.noLate?' checked':''}> No late fee for this tenant</label></fieldset>
  <fieldset><legend>Notes</legend>${TA('notes','Anything else',t.notes)}</fieldset>`,
  save:d=>{if(!String(d.name).trim())return'Please type the tenant\'s name';if(!d.loc)return'Please choose a building and room';const[pp,uu]=d.loc.split('|');const unit=arr(P(pp)?.units).find(x=>x.id===uu);
   const extras=[];for(let i=0;i<ex.length;i++){const n=String(d['exn'+i]||'').trim(),a=+d['exa'+i]||0;if(n||a)extras.push({name:n||'Extra',amount:a})}
-  const r={...t,name:String(d.name).trim(),phone:d.phone,email:d.email,occupants:d.occupants,emName:d.emName,emPhone:d.emPhone,pets:d.pets,vehicle:d.vehicle,pid:pp,uid:uu,
+  const r={...t,name:String(d.name).trim(),payNames:d.payNames,phone:d.phone,email:d.email,occupants:d.occupants,emName:d.emName,emPhone:d.emPhone,pets:d.pets,vehicle:d.vehicle,pid:pp,uid:uu,
    rent:d.rent!==''?+d.rent:(unit?+unit.rent||0:0),dueDay:Math.min(31,Math.max(1,+d.dueDay||1)),start:d.start,end:d.end,deposit:d.deposit!==''?+d.deposit:(isNew&&unit?+unit.deposit||0:''),depStatus:d.depStatus,extras,noLate:!!d.noLate,notes:d.notes,files:top().files};
   save(r);if(pre.fromW){const w=S.w.find(x=>x.id===pre.fromW);if(w)save({...w,status:'Housed'})}toast(isNew?r.name+' added':'Saved')},
  delFn:()=>confirmBox('Delete <b>'+esc(t.name)+'</b> and all their payments? Usually it is better to use <b>Moving out</b> instead.','Yes, delete forever',()=>{arr(t.files).forEach(delFile);S.pay.filter(x=>x.tid===t.id).forEach(drop);S.c.filter(x=>x.tid===t.id).forEach(drop);drop(t);closeAll();toast('Tenant deleted')})})}
@@ -653,6 +676,13 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
   newX:()=>expForm(),editX:()=>expForm(S.x.find(x=>x.id===id)),newW:()=>waitForm(),editW:()=>waitForm(S.w.find(x=>x.id===id)),
   size:()=>{document.documentElement.dataset.size=el.dataset.s;LS.set('size',el.dataset.s);render()},
   saveSet:()=>{const r={...S.set};for(const k of el.dataset.keys.split(','))r[k]=$('#f_'+k).value;r.lateFee=+r.lateFee||0;r.grace=+r.grace||0;save(r);toast('Saved')},
+  saveMail:()=>{save({...S.set,mailOn:$('#f_mailOn').checked,mailFrom:$('#f_mailFrom').value.trim()});toast('Saved')},
+  checkMail:async()=>{el.disabled=true;el.textContent='Checking…';try{await flush();const j=await api({action:'checkMail'});await pull(true);toast(j.skipped?j.skipped:'Checked: '+j.added+' recorded, '+j.review+' to check')}catch(err){toast('Could not check email: '+err.message)}render()},
+  review:reviewSheet,autoList:autoSheet,
+  eYes:()=>{const e=S.e.find(x=>x.id===id);const box=el.closest('.card');const tid=box.querySelector('.eT').value,m=box.querySelector('.eM').value;if(!tid)return toast('Choose who paid');
+   const t=T(tid);save({id:'em'+e.emailId,kind:'pay',tid,month:m,amount:+e.amount,date:e.date,method:'e-Transfer',note:'From email: '+e.payer+(e.memo?' · '+e.memo:''),emailId:e.emailId});
+   if(!nameLike(t,e.payer))save({...T(tid),payNames:[T(tid).payNames,e.payer].filter(Boolean).join(', ')});save({...e,status:'done',tid});toast('Recorded for '+t.name+'. Next time it will be automatic.')},
+  eNo:()=>{const e=S.e.find(x=>x.id===id);save({...e,status:'ignored'});toast('Marked as not rent')},
   syncNow:async()=>{await flush();await pull();toast(lastErr?'Problem: '+lastErr:'Up to date')},setupSheet:setupSheetForm,
   useLocal:()=>{cfg={mode:'local',url:'',key:''};LS.set('cfg',cfg);go('home');render()},
   backup:()=>downloadBlob(new Blob([JSON.stringify(allRecs(),null,1)],{type:'application/json'}),'Rentbook backup '+today()+'.json'),
